@@ -247,3 +247,64 @@ describe("JobSearch results states", () => {
     expect(location).toHaveFocus();
   });
 });
+
+describe("JobSearch keyword help", () => {
+  it("suggests job titles while typing and fills the box when one is picked", async () => {
+    const { onSearch, keywords } = renderSearch(undefined, EMPTY_JOB_SEARCH_FORM);
+
+    await userEvent.type(keywords, "SOFT");
+    const suggestions = screen.getByRole("list", { name: "Suggestions:" });
+    expect(within(suggestions).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Software Engineer",
+      "Software Developer",
+    ]);
+
+    await userEvent.click(within(suggestions).getByRole("button", { name: "Software Developer" }));
+
+    expect(keywords).toHaveValue("Software Developer");
+    expect(keywords).toHaveFocus();
+    expect(onSearch).not.toHaveBeenCalled();
+    expect(screen.queryByRole("list", { name: "Suggestions:" })).not.toBeInTheDocument();
+  });
+
+  it("suggests titles for a misspelled word", async () => {
+    const { keywords } = renderSearch(undefined, EMPTY_JOB_SEARCH_FORM);
+
+    await userEvent.type(keywords, "sofware");
+
+    expect(screen.getByRole("button", { name: "Software Engineer" })).toBeInTheDocument();
+  });
+
+  it("offers 'Did you mean' for a misspelled search and runs the corrected search", async () => {
+    const onSearch = vi.fn(async (values: JobSearchFormValues): Promise<JobSearchResult> => ({
+      ok: true,
+      jobs: values.keywords === "software engineer" ? [FULL_JOB] : [],
+    }));
+    renderSearch(onSearch, { ...EMPTY_JOB_SEARCH_FORM, keywords: "sofware engeneer" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Search jobs" }));
+    expect(await screen.findByRole("heading", { name: "No jobs found" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "software engineer" }));
+
+    expect(onSearch).toHaveBeenLastCalledWith(expect.objectContaining({ keywords: "software engineer" }));
+    expect(await screen.findByRole("heading", { name: "1 job found" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Job title or keywords")).toHaveValue("software engineer");
+    expect(screen.queryByText(/Did you mean/)).not.toBeInTheDocument();
+  });
+
+  it("does not offer 'Did you mean' for correctly spelled or unknown keywords", async () => {
+    const onSearch = vi.fn(async (): Promise<JobSearchResult> => ({ ok: true, jobs: [] }));
+    const { keywords } = renderSearch(onSearch);
+
+    await userEvent.click(screen.getByRole("button", { name: "Search jobs" }));
+    await screen.findByRole("heading", { name: "No jobs found" });
+    expect(screen.queryByText(/Did you mean/)).not.toBeInTheDocument();
+
+    await userEvent.clear(keywords);
+    await userEvent.type(keywords, "zzqxwv");
+    await userEvent.click(screen.getByRole("button", { name: "Search jobs" }));
+    await screen.findByRole("heading", { name: "No jobs found" });
+    expect(screen.queryByText(/Did you mean/)).not.toBeInTheDocument();
+  });
+});

@@ -39,6 +39,25 @@ export type {
 } from "./jobicy-job-provider";
 
 export {
+  DEFAULT_MUSE_MAX_PAGES,
+  DEFAULT_MUSE_TIMEOUT_MS,
+  MUSE_PUBLIC_JOBS_URL,
+  MuseJobProvider,
+} from "./muse-job-provider";
+
+export type {
+  MuseJobProviderOptions,
+} from "./muse-job-provider";
+
+export {
+  CombinedJobProvider,
+} from "./combined-job-provider";
+
+export type {
+  CombinedJobProviderOptions,
+} from "./combined-job-provider";
+
+export {
   DEFAULT_JOB_RESULT_LIMIT,
   MAX_JOB_LOCATION_LENGTH,
   MAX_JOB_QUERY_LENGTH,

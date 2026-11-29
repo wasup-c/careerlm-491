@@ -95,6 +95,144 @@ import {
     "JobicyJobProvider",
     () => {
       it(
+        "requests more jobs when job type or level filters are active",
+        async () => {
+          const fetchMock =
+            vi.fn<JobProviderFetch>(
+              async (): Promise<Response> =>
+                jsonResponse(
+                  createJobicyResponse([])
+                )
+            );
+
+          const provider =
+            new JobicyJobProvider({
+              fetchImpl:
+                fetchMock,
+            });
+
+          await provider.searchJobs(
+            createQuery({
+              limit: 20,
+            })
+          );
+
+          await provider.searchJobs(
+            createQuery({
+              limit: 20,
+              experienceLevels: ["mid"],
+            })
+          );
+
+          const counts =
+            fetchMock.mock.calls.map(
+              ([input]) =>
+                new URL(
+                  String(input)
+                ).searchParams.get("count")
+            );
+
+          expect(counts).toEqual([
+            "20",
+            "50",
+          ]);
+        }
+      );
+
+      it(
+        "maps Jobicy's Midweight and Manager levels",
+        async () => {
+          const fetchMock =
+            vi.fn<JobProviderFetch>(
+              async (): Promise<Response> =>
+                jsonResponse(
+                  createJobicyResponse(
+                    ["Midweight", "Manager"].map(
+                      (jobLevel, index) => ({
+                        id: index + 1,
+                        url: `https://jobicy.com/jobs/${index + 1}`,
+                        jobTitle: "Software Engineer",
+                        companyName: "Example Corp",
+                        jobGeo: "USA",
+                        jobLevel,
+                        pubDate: "2026-11-09 12:00:00",
+                      })
+                    )
+                  )
+                )
+            );
+
+          const provider =
+            new JobicyJobProvider({
+              fetchImpl:
+                fetchMock,
+            });
+
+          const jobs =
+            await provider.searchJobs(
+              createQuery({
+                limit: 10,
+              })
+            );
+
+          expect(
+            jobs.map(
+              (job) =>
+                job.experienceLevel
+            )
+          ).toEqual([
+            "mid",
+            "lead",
+          ]);
+        }
+      );
+
+      it(
+        "searches keywords case-insensitively",
+        async () => {
+          const fetchMock =
+            vi.fn<JobProviderFetch>(
+              async (): Promise<Response> =>
+                jsonResponse(
+                  createJobicyResponse([])
+                )
+            );
+
+          const provider =
+            new JobicyJobProvider({
+              fetchImpl:
+                fetchMock,
+            });
+
+          for (const keywords of [
+            "Software Engineer",
+            "software engineer",
+            "SOFTWARE ENGINEER",
+            "sOfTwArE eNgInEeR",
+          ]) {
+            await provider.searchJobs(
+              createQuery({ keywords })
+            );
+          }
+
+          const sentTags =
+            fetchMock.mock.calls.map(
+              ([input]) =>
+                new URL(
+                  String(input)
+                ).searchParams.get("tag")
+            );
+
+          expect(sentTags).toEqual([
+            "software engineer",
+            "software engineer",
+            "software engineer",
+            "software engineer",
+          ]);
+        }
+      );
+
+      it(
         "builds a Jobicy request and normalizes a representative job",
         async () => {
           const fetchMock =
@@ -210,7 +348,7 @@ import {
               .searchParams
               .get("tag")
           ).toBe(
-            "Software Engineer"
+            "software engineer"
           );
   
           expect(

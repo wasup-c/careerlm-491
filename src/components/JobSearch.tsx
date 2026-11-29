@@ -14,6 +14,7 @@ import ErrorState from "@/components/ErrorState";
 import JobCard from "@/components/JobCard";
 import type { JobOpportunity } from "@/lib/jobs/domain";
 import type { JobSearchResult } from "@/lib/jobSearch";
+import { suggestJobTitles, suggestKeywordCorrection } from "@/lib/jobKeywordSuggestions";
 import {
   EMPLOYMENT_OPTIONS,
   EXPERIENCE_OPTIONS,
@@ -99,6 +100,9 @@ export default function JobSearch({ initialValues, hasSavedPreferences, onSearch
   const locationRef = useRef<HTMLInputElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const loading = status.kind === "loading";
+  const titleSuggestions = suggestJobTitles(values.keywords);
+  const correction =
+    status.kind === "success" && lastSearch ? suggestKeywordCorrection(lastSearch.keywords) : null;
 
   // Move focus to the results heading when a search finishes, so keyboard
   // and screen reader users land on the outcome.
@@ -172,6 +176,31 @@ export default function JobSearch({ initialValues, hasSavedPreferences, onSearch
     void search(values);
   }
 
+  function applyKeywords(keywords: string, runSearch: boolean) {
+    const next = { ...values, keywords };
+    setValues(next);
+    setFieldErrors({ ...fieldErrors, keywords: undefined });
+    if (runSearch) {
+      void search(next);
+    } else {
+      keywordsRef.current?.focus();
+    }
+  }
+
+  const didYouMean = correction ? (
+    <p className="text-slate-700">
+      Did you mean{" "}
+      <button
+        type="button"
+        onClick={() => applyKeywords(correction, true)}
+        className={`rounded font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-900 ${focusRing}`}
+      >
+        {correction}
+      </button>
+      ?
+    </p>
+  ) : null;
+
   const keywordsDescribedBy = ["keywords-hint", fieldErrors.keywords ? "keywords-error" : null]
     .filter(Boolean)
     .join(" ");
@@ -218,6 +247,26 @@ export default function JobSearch({ initialValues, hasSavedPreferences, onSearch
               <p id="keywords-error" className="mt-1 text-sm text-red-700">
                 {fieldErrors.keywords}
               </p>
+            ) : null}
+            {titleSuggestions.length > 0 ? (
+              <div className="mt-2">
+                <p id="keywords-suggestions-label" className="text-xs text-slate-500">
+                  Suggestions:
+                </p>
+                <ul aria-labelledby="keywords-suggestions-label" className="mt-1 flex flex-wrap gap-2">
+                  {titleSuggestions.map((title) => (
+                    <li key={title}>
+                      <button
+                        type="button"
+                        onClick={() => applyKeywords(title, false)}
+                        className={`rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-xs text-slate-700 hover:border-teal-600 hover:text-teal-800 ${focusRing}`}
+                      >
+                        {title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </div>
 
@@ -353,6 +402,7 @@ export default function JobSearch({ initialValues, hasSavedPreferences, onSearch
             >
               {resultsHeading(status.jobs.length)}
             </h2>
+            {didYouMean ? <div className="mt-1 text-sm">{didYouMean}</div> : null}
             <ul className="mt-4 grid gap-6 sm:grid-cols-2">
               {status.jobs.map((job) => (
                 <li key={`${job.source}-${job.providerJobId}`} className="min-w-0">
@@ -373,6 +423,7 @@ export default function JobSearch({ initialValues, hasSavedPreferences, onSearch
             >
               No jobs found
             </h2>
+            {didYouMean ? <div className="mt-2">{didYouMean}</div> : null}
             <p className="mt-2 text-slate-600">
               Try different keywords, a broader location, or fewer filters.
             </p>

@@ -36,6 +36,10 @@ import type {
   
   export const DEFAULT_JOBICY_GEO =
     "usa";
+
+  /** Jobs requested from Jobicy when job type or level filters are active. */
+  export const JOBICY_FILTERED_FETCH_COUNT =
+    50;
   
   export interface JobicyJobProviderOptions {
     fetchImpl?: JobProviderFetch;
@@ -248,16 +252,36 @@ import type {
           this.baseUrl
         );
   
+      /*
+       * Job type and experience filters are applied after Jobicy responds,
+       * so ask for more jobs when they are active; otherwise a filtered
+       * search of only `limit` jobs often leaves few or none.
+       */
+      const hasLocalFilters =
+        query.employmentTypes.length > 0 ||
+        query.experienceLevels.length > 0;
+
       url.searchParams.set(
         "count",
         String(
-          query.limit
+          hasLocalFilters
+            ? Math.max(
+                query.limit,
+                JOBICY_FILTERED_FETCH_COUNT
+              )
+            : query.limit
         )
       );
   
+      /*
+       * Keyword search is case-insensitive for CareerLM users:
+       * "Software Engineer", "software engineer" and "SOFTWARE ENGINEER"
+       * send the same tag to Jobicy and return the same results.
+       */
       url.searchParams.set(
         "tag",
         query.keywords
+          .toLowerCase()
       );
   
       const geo =
@@ -751,6 +775,7 @@ import type {
         case "mid":
         case "mid level":
         case "mid-level":
+        case "midweight":
         case "intermediate":
           return "mid";
   
@@ -761,6 +786,8 @@ import type {
   
         case "lead":
         case "team lead":
+        case "manager":
+        case "management":
           return "lead";
   
         case "executive":

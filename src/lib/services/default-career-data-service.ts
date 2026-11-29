@@ -11,8 +11,16 @@ import {
 } from "../auth/session-current-user-provider";
 
 import {
+  CombinedJobProvider,
+} from "../jobs/combined-job-provider";
+
+import {
   JobicyJobProvider,
 } from "../jobs/jobicy-job-provider";
+
+import {
+  MuseJobProvider,
+} from "../jobs/muse-job-provider";
 
 import type {
   JobProvider,
@@ -78,9 +86,17 @@ export function createDefaultCareerDataService(
     options.repository ??
     careerRepository;
 
+  /*
+   * Jobicy lists remote jobs only; The Muse adds on-site and hybrid jobs.
+   */
   const jobProvider =
     options.jobProvider ??
-    new JobicyJobProvider();
+    new CombinedJobProvider({
+      remote:
+        new JobicyJobProvider(),
+      inPerson:
+        new MuseJobProvider(),
+    });
 
   return new CareerDataService(
     repository,
