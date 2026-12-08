@@ -10,7 +10,7 @@ import { requireAuthenticatedPageUser } from "@/lib/auth/require-authenticated-p
 import { loadJobSearchPage } from "@/lib/jobSearch";
 import { careerDataService } from "@/lib/services";
 
-import { searchJobsAction } from "./actions";
+import { resetJobSearchAction, searchJobsAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "Jobs | CareerLM",
@@ -41,6 +41,7 @@ export default async function JobsPage() {
             initialValues={initialValues}
             hasSavedPreferences={hasSavedPreferences}
             onSearch={searchJobsAction}
+            onReset={resetJobSearchAction}
           />
         </div>
       </div>

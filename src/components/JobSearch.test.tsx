@@ -30,9 +30,10 @@ function renderSearch(
   ),
   initialValues: JobSearchFormValues = PREFILLED,
   hasSavedPreferences = false,
+  onReset = vi.fn<() => Promise<void>>(async () => {}),
 ) {
   render(
-    <JobSearch initialValues={initialValues} hasSavedPreferences={hasSavedPreferences} onSearch={onSearch} />,
+    <JobSearch initialValues={initialValues} hasSavedPreferences={hasSavedPreferences} onSearch={onSearch} onReset={onReset} />,
   );
   return { onSearch, keywords: screen.getByLabelText("Job title or keywords") };
 }
@@ -49,10 +50,79 @@ describe("JobSearch form", () => {
     expect(onSearch).not.toHaveBeenCalled();
   });
 
+  it("shows the four search regions with United States selected by default", () => {
+    renderSearch();
+
+    const region = screen.getByRole("combobox", { name: "Search region" });
+    expect(region).toHaveDisplayValue("United States");
+    expect(within(region).getAllByRole("option").map(option => option.textContent)).toEqual([
+      "United States", "Canada", "Europe", "Asia Pacific",
+    ]);
+  });
+
+  it("requires a new choice if a saved location has no matching region", async () => {
+    const { onSearch } = renderSearch(undefined, { ...PREFILLED, location: "" }, true);
+    const region = screen.getByRole("combobox", { name: "Search region" });
+    const submit = screen.getByRole("button", { name: "Search jobs" });
+
+    expect(region).toHaveDisplayValue("Choose a region");
+    await userEvent.click(submit);
+    expect(region).toHaveFocus();
+    expect(region).toHaveAccessibleDescription("Select a search region.");
+    expect(onSearch).not.toHaveBeenCalled();
+
+    await userEvent.selectOptions(region, "apac");
+    await userEvent.click(submit);
+    expect(onSearch).toHaveBeenCalledWith({ ...PREFILLED, location: "apac" });
+  });
+
   it("says when the values came from saved preferences", () => {
     renderSearch(undefined, PREFILLED, true);
 
     expect(screen.getByText("Loaded from your saved preferences.")).toBeInTheDocument();
+  });
+
+  it("resets all filters and completed results without submitting a new search", async () => {
+    const onReset = vi.fn(async () => {});
+    const { keywords, onSearch } = renderSearch(undefined, {
+      ...PREFILLED, location: "canada", workplaceTypes: ["remote"], employmentTypes: ["full-time"],
+      experienceLevels: ["senior"], useResumeForMatching: true, usePortfolioForMatching: true,
+    }, true, onReset);
+    const submit = screen.getByRole("button", { name: "Search jobs" });
+    await userEvent.click(submit);
+    expect(await screen.findByRole("heading", { name: "2 jobs found" })).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reset search preferences" }));
+    expect(await screen.findByDisplayValue("Choose a region")).toBeVisible();
+    expect(screen.queryByText("Your search preferences have been reset.")).not.toBeInTheDocument();
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(keywords).toHaveValue("");
+    const region = screen.getByRole("combobox", { name: "Search region" });
+    expect(region).toHaveDisplayValue("Choose a region");
+    for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).not.toBeChecked();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ready when you are" })).toBeVisible();
+
+    await userEvent.type(keywords, "Developer");
+    await userEvent.click(submit);
+    expect(region).toHaveFocus();
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the form and results after a failed reset and lets the user retry", async () => {
+    const onReset = vi.fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("write failed")).mockResolvedValueOnce(undefined);
+    const { keywords } = renderSearch(undefined, PREFILLED, true, onReset);
+    await userEvent.click(screen.getByRole("button", { name: "Search jobs" }));
+    const reset = screen.getByRole("button", { name: "Reset search preferences" });
+    await userEvent.click(reset);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/try again/i);
+    expect(keywords).toHaveValue(PREFILLED.keywords);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+
+    await userEvent.click(reset);
+    expect(await screen.findByDisplayValue("Choose a region")).toBeVisible();
+    expect(onReset).toHaveBeenCalledTimes(2);
   });
 
   it("groups each filter under a labeled fieldset", () => {
@@ -81,7 +151,7 @@ describe("JobSearch form", () => {
 
     await userEvent.clear(keywords);
     await userEvent.type(keywords, "Frontend Developer");
-    await userEvent.type(screen.getByLabelText(/Location/), "Los Angeles");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Search region" }), "canada");
     await userEvent.click(screen.getByRole("checkbox", { name: "Remote" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Internship" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Entry level" }));
@@ -90,7 +160,7 @@ describe("JobSearch form", () => {
 
     expect(onSearch).toHaveBeenCalledWith({
       keywords: "Frontend Developer",
-      location: "Los Angeles",
+      location: "canada",
       workplaceTypes: ["remote"],
       employmentTypes: ["internship"],
       experienceLevels: ["entry"],
@@ -158,13 +228,40 @@ describe("JobSearch results states", () => {
     expect(onSearch).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a clear empty state when nothing matches", async () => {
+  it.each([
+    { checked: [] },
+    { checked: ["Remote"] },
+    { checked: ["Remote", "Hybrid", "On-site"] },
+  ])("shows ordinary no-results guidance when remote jobs are eligible ($checked)", async ({ checked }) => {
     renderSearch(vi.fn(async (): Promise<JobSearchResult> => ({ ok: true, jobs: [] })));
 
+    for (const name of checked) {
+      await userEvent.click(screen.getByRole("checkbox", { name }));
+    }
     await userEvent.click(screen.getByRole("button", { name: "Search jobs" }));
 
     expect(await screen.findByRole("heading", { name: "No jobs found" })).toHaveFocus();
     expect(screen.getByText(/Try different keywords/)).toBeInTheDocument();
+  });
+
+  it.each([
+    { checked: ["Hybrid"] },
+    { checked: ["On-site"] },
+    { checked: ["Hybrid", "On-site"] },
+  ])("explains why the submitted work setup has no listings ($checked)", async ({ checked }) => {
+    renderSearch(vi.fn(async (): Promise<JobSearchResult> => ({ ok: true, jobs: [] })));
+    for (const name of checked) {
+      await userEvent.click(screen.getByRole("checkbox", { name }));
+    }
+
+    const submit = screen.getByRole("button", { name: "Search jobs" });
+    await userEvent.click(submit);
+    const guidance = await screen.findByText("This job feed only includes remote positions. Select Remote and search again.");
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Remote" }));
+    expect(guidance).toBeInTheDocument();
+    await userEvent.click(submit);
+    expect(await screen.findByText(/Try different keywords/)).toBeInTheDocument();
   });
 
   it("shows a service failure as an alert, then retries the same search", async () => {
@@ -236,14 +333,14 @@ describe("JobSearch results states", () => {
       title: "Check your search",
       message: "Some fields need attention.",
       retryable: false,
-      fieldErrors: { location: "Location must be 200 characters or fewer." },
+      fieldErrors: { location: "Select a search region." },
     })));
 
     await userEvent.click(screen.getByRole("button", { name: "Search jobs" }));
 
-    const location = screen.getByLabelText(/Location/);
+    const location = screen.getByRole("combobox", { name: "Search region" });
     expect(location).toHaveAttribute("aria-invalid", "true");
-    expect(location).toHaveAccessibleDescription("Location must be 200 characters or fewer.");
+    expect(location).toHaveAccessibleDescription("Select a search region.");
     expect(location).toHaveFocus();
   });
 });

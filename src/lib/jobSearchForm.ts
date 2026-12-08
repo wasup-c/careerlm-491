@@ -10,7 +10,8 @@ import type {
   JobExperienceLevel,
   JobWorkplaceType,
 } from "@/lib/jobs/domain";
-import { MAX_JOB_LOCATION_LENGTH, MAX_JOB_QUERY_LENGTH } from "@/lib/jobs/validation";
+import { MAX_JOB_QUERY_LENGTH } from "@/lib/jobs/validation";
+import { DEFAULT_SEARCH_REGION, resolveSearchRegion } from "./jobs/search-regions";
 
 export interface JobSearchFormValues {
   keywords: string;
@@ -27,7 +28,6 @@ export type JobSearchField = "keywords" | "location";
 export type JobSearchFieldErrors = Partial<Record<JobSearchField, string>>;
 
 export const MAX_KEYWORDS_LENGTH = MAX_JOB_QUERY_LENGTH;
-export const MAX_LOCATION_LENGTH = MAX_JOB_LOCATION_LENGTH;
 
 export const WORKPLACE_OPTIONS: ReadonlyArray<{ value: JobWorkplaceType; label: string }> = [
   { value: "remote", label: "Remote" },
@@ -51,13 +51,15 @@ export const EXPERIENCE_OPTIONS: ReadonlyArray<{ value: JobExperienceLevel; labe
 
 export const EMPTY_JOB_SEARCH_FORM: JobSearchFormValues = {
   keywords: "",
-  location: "",
+  location: DEFAULT_SEARCH_REGION,
   workplaceTypes: [],
   employmentTypes: [],
   experienceLevels: [],
   useResumeForMatching: false,
   usePortfolioForMatching: false,
 };
+
+export const RESET_JOB_SEARCH_FORM: JobSearchFormValues = { ...EMPTY_JOB_SEARCH_FORM, location: "" };
 
 function pickAllowed<T extends string>(
   value: unknown,
@@ -81,7 +83,7 @@ export function readJobSearchForm(raw: unknown): JobSearchFormValues {
 
   return {
     keywords: typeof input.keywords === "string" ? input.keywords.trim() : "",
-    location: typeof input.location === "string" ? input.location.trim() : "",
+    location: resolveSearchRegion(input.location) ?? "",
     workplaceTypes: pickAllowed(input.workplaceTypes, WORKPLACE_OPTIONS),
     employmentTypes: pickAllowed(input.employmentTypes, EMPLOYMENT_OPTIONS),
     experienceLevels: pickAllowed(input.experienceLevels, EXPERIENCE_OPTIONS),
@@ -93,7 +95,6 @@ export function readJobSearchForm(raw: unknown): JobSearchFormValues {
 export function validateJobSearchForm(values: JobSearchFormValues): JobSearchFieldErrors {
   const errors: JobSearchFieldErrors = {};
   const keywords = values.keywords.trim();
-  const location = values.location.trim();
 
   if (!keywords) {
     errors.keywords = "Enter a job title or keywords to search for.";
@@ -101,8 +102,8 @@ export function validateJobSearchForm(values: JobSearchFormValues): JobSearchFie
     errors.keywords = `Keywords must be ${MAX_KEYWORDS_LENGTH} characters or fewer.`;
   }
 
-  if (location.length > MAX_LOCATION_LENGTH) {
-    errors.location = `Location must be ${MAX_LOCATION_LENGTH} characters or fewer.`;
+  if (!resolveSearchRegion(values.location)) {
+    errors.location = "Select a search region.";
   }
 
   return errors;

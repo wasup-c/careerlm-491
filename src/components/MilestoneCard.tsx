@@ -1,3 +1,5 @@
+import SaveProgressButton from "./SaveProgressButton";
+
 import {
   updateMilestoneStatusAction,
 } from "@/app/roadmap/actions";
@@ -163,12 +165,7 @@ export default function MilestoneCard({
           </select>
         </label>
 
-        <button
-          type="submit"
-          className="rounded-md bg-teal-600 px-4 py-2 font-semibold text-white transition hover:bg-teal-700"
-        >
-          Save progress
-        </button>
+        <SaveProgressButton />
       </form>
     </article>
   );
