@@ -1,4 +1,5 @@
 import {
+    isResetJobPreferences,
     MAX_JOB_PREFERENCE_KEYWORDS_LENGTH,
     MAX_JOB_PREFERENCE_LOCATION_LENGTH,
   } from "./job-preferences-validation";
@@ -269,11 +270,13 @@ import {
       );
     }
   
-    requireCanonicalString(
-      record.keywords,
-      `${path}.keywords`,
-      MAX_JOB_PREFERENCE_KEYWORDS_LENGTH
-    );
+    if (!isResetJobPreferences(record)) {
+      requireCanonicalString(
+        record.keywords,
+        `${path}.keywords`,
+        MAX_JOB_PREFERENCE_KEYWORDS_LENGTH
+      );
+    }
   
     if (
       record.location !==

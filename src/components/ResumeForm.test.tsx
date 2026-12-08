@@ -364,6 +364,107 @@ describe("ResumeForm", () => {
     expect(screen.getByText("No résumé saved yet.")).toBeInTheDocument();
   });
 
+  it("keeps deletion confirmation open after a failed delete and allows retry", async () => {
+    const onDelete = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false as const,
+        message: "We couldn't delete your résumé. Please try again.",
+      })
+      .mockResolvedValueOnce({
+        ok: true as const,
+      });
+
+    renderForm({ initialResume: SAVED, onDelete });
+
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: "Delete résumé" }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Yes, delete" }),
+    );
+
+    // First attempt should fail.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't delete your résumé.",
+    );
+
+    // Confirmation should remain open.
+    expect(
+      await screen.findByRole("button", { name: "Yes, delete" }),
+    ).toBeInTheDocument();
+
+    // Existing résumé must remain intact.
+    expect(screen.getByLabelText("Résumé text")).toHaveValue(
+      SAVED.text,
+    );
+
+    // Retry deletion.
+    await user.click(
+      screen.getByRole("button", { name: "Yes, delete" }),
+    );
+
+    // Second attempt should succeed.
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Résumé deleted.",
+    );
+
+    expect(screen.getByLabelText("Résumé text")).toHaveValue("");
+
+    expect(onDelete).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps deletion confirmation open after an unexpected error and allows cancellation", async () => {
+    const onDelete = vi.fn(async () => {
+      throw new Error("network connection failed");
+    });
+
+    renderForm({ initialResume: SAVED, onDelete });
+
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: "Delete résumé" }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Yes, delete" }),
+    );
+
+    // Unexpected error should display a friendly message.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn't delete your résumé.",
+    );
+
+    // Confirmation should remain available.
+    expect(
+      await screen.findByRole("button", { name: "Yes, delete" }),
+    ).toBeInTheDocument();
+
+    // User chooses to cancel.
+    await user.click(
+      screen.getByRole("button", { name: "Cancel" }),
+    );
+
+    // Confirmation closes, but résumé remains.
+    expect(
+      screen.queryByRole("button", { name: "Yes, delete" }),
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByLabelText("Résumé text")).toHaveValue(
+      SAVED.text,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Delete résumé" }),
+    ).toBeInTheDocument();
+
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
   it("can be saved with the keyboard only", async () => {
     const { onSave } = renderForm();
 

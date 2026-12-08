@@ -7,17 +7,20 @@
 
 import { AuthenticationRequiredError } from "@/lib/auth";
 import type { JobOpportunity } from "@/lib/jobs/domain";
+import { DEFAULT_SEARCH_REGION } from "@/lib/jobs/search-regions";
 import {
   JobProviderError,
   JobProviderRateLimitError,
 } from "@/lib/jobs/provider-errors";
 import {
   EMPTY_JOB_SEARCH_FORM,
+  RESET_JOB_SEARCH_FORM,
   readJobSearchForm,
   validateJobSearchForm,
   type JobSearchFieldErrors,
   type JobSearchFormValues,
 } from "@/lib/jobSearchForm";
+import { isResetJobPreferences } from "@/lib/persistence/job-preferences-validation";
 import type { CareerDataService } from "@/lib/services";
 import { JobSearchContextRequiredError } from "@/lib/services/job-search-errors";
 
@@ -112,6 +115,10 @@ function mapError(error: unknown): JobSearchResult {
   );
 }
 
+export async function resetJobSearchPreferences(service: Pick<CareerDataService, "saveMyJobPreferences">) {
+  await service.saveMyJobPreferences({ ...RESET_JOB_SEARCH_FORM, location: undefined });
+}
+
 export async function runJobSearch(
   service: JobSearchService,
   raw: unknown,
@@ -132,7 +139,7 @@ export async function runJobSearch(
   try {
     await service.saveMyJobPreferences({
       keywords: values.keywords,
-      location: values.location || undefined,
+      location: values.location,
       workplaceTypes: values.workplaceTypes,
       employmentTypes: values.employmentTypes,
       experienceLevels: values.experienceLevels,
@@ -161,7 +168,9 @@ export async function loadJobSearchPage(
     if (saved) {
       return {
         hasSavedPreferences: true,
-        initialValues: readJobSearchForm({ ...saved, location: saved.location ?? "" }),
+        initialValues: isResetJobPreferences(saved)
+          ? RESET_JOB_SEARCH_FORM
+          : readJobSearchForm({ ...saved, location: saved.location?.trim() || DEFAULT_SEARCH_REGION }),
       };
     }
   } catch {
@@ -176,7 +185,7 @@ export async function loadJobSearchPage(
       initialValues: readJobSearchForm({
         ...EMPTY_JOB_SEARCH_FORM,
         keywords: context.keywords ?? context.targetRole ?? "",
-        location: context.location ?? "",
+        location: context.location?.trim() || DEFAULT_SEARCH_REGION,
         workplaceTypes: context.workplaceTypes,
         employmentTypes: context.employmentTypes,
         experienceLevels: context.experienceLevels,

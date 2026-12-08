@@ -136,12 +136,12 @@ export default function ResumeForm({ initialResume, onSave, onDelete }: ResumeFo
         setStatusMessage("Résumé deleted.");
         textareaRef.current?.focus();
       } else {
-        setConfirmingDelete(false);
         setGeneralError(result.message);
       }
     } catch {
-      setConfirmingDelete(false);
-      setGeneralError("We couldn't delete your résumé. Please try again.");
+      setGeneralError(
+        "We couldn't delete your résumé. Please try again.",
+      );
     } finally {
       setBusy(null);
     }

@@ -46,6 +46,15 @@ import type {
       "unspecified",
     ]);
   
+  // An entirely empty saved record represents an explicit reset. A missing
+  // record still means a first visit, for which profile suggestions are useful.
+  export function isResetJobPreferences(input: Partial<Record<keyof JobPreferencesInput, unknown>>): boolean {
+    return input.keywords === "" && input.location === undefined &&
+      [input.workplaceTypes, input.employmentTypes, input.experienceLevels].every(
+        types => Array.isArray(types) && types.length === 0
+      ) && input.useResumeForMatching === false && input.usePortfolioForMatching === false;
+  }
+
   function requireString(
     value: unknown,
     fieldName: string,
@@ -216,7 +225,7 @@ import type {
       );
     }
   
-    const keywords =
+    const keywords = isResetJobPreferences(input) ? "" :
       requireString(
         input.keywords,
         "Job preference keywords",

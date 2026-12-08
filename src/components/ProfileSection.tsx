@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 
 import ProfileCard from "@/components/ProfileCard";
 import ProfileEditForm from "@/components/ProfileEditForm";
@@ -15,11 +11,8 @@ import type {
 } from "@/types/profile";
 
 interface ProfileSectionProps {
-  initialProfile:
-    DashboardProfile;
-
-  onSave:
-    SaveProfile;
+  initialProfile: DashboardProfile;
+  onSave: SaveProfile;
 }
 
 /**
@@ -32,51 +25,26 @@ export default function ProfileSection({
   initialProfile,
   onSave,
 }: ProfileSectionProps) {
-  const [
-    profile,
-    setProfile,
-  ] =
-    useState<DashboardProfile>(
-      initialProfile
-    );
+  const [profile, setProfile] =
+    useState<DashboardProfile>(initialProfile);
 
-  const [
-    editing,
-    setEditing,
-  ] =
-    useState(false);
+  const [editing, setEditing] = useState(false);
 
-  const [
-    savedMessage,
-    setSavedMessage,
-  ] =
-    useState("");
+  const [savedMessage, setSavedMessage] = useState("");
 
-  const editButtonRef =
-    useRef<HTMLButtonElement>(
-      null
-    );
+  const editButtonRef = useRef<HTMLButtonElement>(null);
 
-  const returnFocus =
-    useRef(false);
+  const returnFocus = useRef(false);
 
   useEffect(() => {
-    if (
-      !editing &&
-      returnFocus.current
-    ) {
-      editButtonRef.current
-        ?.focus();
-
-      returnFocus.current =
-        false;
+    if (!editing && returnFocus.current) {
+      editButtonRef.current?.focus();
+      returnFocus.current = false;
     }
   }, [editing]);
 
   function closeEditor() {
-    returnFocus.current =
-      true;
-
+    returnFocus.current = true;
     setEditing(false);
   }
 
@@ -96,31 +64,19 @@ export default function ProfileSection({
         <ProfileEditForm
           initial={profile}
           onSave={onSave}
-          onSaved={(
-            saved
-          ) => {
-            setProfile(
-              saved
-            );
-
-            setSavedMessage(
-              "Profile saved."
-            );
-
+          onSaved={(saved) => {
+            setProfile(saved);
+            setSavedMessage("Profile saved.");
             closeEditor();
           }}
-          onCancel={
-            closeEditor
-          }
+          onCancel={closeEditor}
         />
       </section>
     );
   }
 
   return (
-    <ProfileCard
-      profile={profile}
-    >
+    <ProfileCard profile={profile}>
       <p
         role="status"
         className="mt-4 text-sm text-teal-700"
@@ -133,7 +89,6 @@ export default function ProfileSection({
         type="button"
         onClick={() => {
           setSavedMessage("");
-
           setEditing(true);
         }}
         className="mt-2 inline-flex items-center rounded-md border border-teal-600 px-4 py-2 font-medium text-teal-700 transition-colors hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"

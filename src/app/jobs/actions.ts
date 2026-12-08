@@ -1,6 +1,7 @@
 "use server";
 
-import { runJobSearch, type JobSearchResult } from "@/lib/jobSearch";
+import { revalidatePath } from "next/cache";
+import { resetJobSearchPreferences, runJobSearch, type JobSearchResult } from "@/lib/jobSearch";
 import type { JobSearchFormValues } from "@/lib/jobSearchForm";
 import { careerDataService } from "@/lib/services";
 
@@ -12,4 +13,9 @@ export async function searchJobsAction(
   values: JobSearchFormValues,
 ): Promise<JobSearchResult> {
   return runJobSearch(careerDataService, values);
+}
+
+export async function resetJobSearchAction(): Promise<void> {
+  await resetJobSearchPreferences(careerDataService);
+  revalidatePath("/jobs");
 }

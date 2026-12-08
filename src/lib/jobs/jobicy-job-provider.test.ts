@@ -11,6 +11,8 @@ import {
     JobSearchQuery,
   } from "./domain";
   
+  import { JobValidationError } from "./errors";
+
   import type {
     JobProviderFetch,
   } from "./provider";
@@ -171,7 +173,7 @@ import {
               .searchJobs(
                 createQuery({
                   location:
-                    "Los Angeles, CA",
+                    "usa",
                 })
               );
   
@@ -457,52 +459,32 @@ import {
         }
       );
   
-      it(
-        "maps broad supported locations to Jobicy geo filters",
-        async () => {
-          const fetchMock =
-            vi.fn<JobProviderFetch>(
-              async (): Promise<Response> =>
-                jsonResponse(
-                  createJobicyResponse([])
-                )
-            );
-  
-          const provider =
-            new JobicyJobProvider({
-              fetchImpl:
-                fetchMock,
-            });
-  
-          await provider
-            .searchJobs(
-              createQuery({
-                location:
-                  "Canada",
-              })
-            );
-  
-          const requestInput =
-            fetchMock.mock
-              .calls[0][0];
-  
-          const requestUrl =
-            new URL(
-              String(
-                requestInput
-              )
-            );
-  
-          expect(
-            requestUrl
-              .searchParams
-              .get("geo")
-          ).toBe(
-            "canada"
-          );
-        }
-      );
-  
+      it.each([
+        ["usa", "usa"],
+        ["canada", "canada"],
+        ["europe", "europe"],
+        ["apac", "apac"],
+        [" EU ", "europe"],
+        [undefined, "usa"],
+      ])("sends the region %s to Jobicy as geo=%s", async (location, expectedGeo) => {
+        const fetchMock = vi.fn<JobProviderFetch>(async () => jsonResponse(createJobicyResponse([])));
+        const provider = new JobicyJobProvider({ fetchImpl: fetchMock });
+
+        await provider.searchJobs(createQuery({ location }));
+
+        const url = new URL(String(fetchMock.mock.calls[0][0]));
+        expect(url.searchParams.get("geo")).toBe(expectedGeo);
+      });
+
+      it("rejects an unsupported city before sending a request", async () => {
+        const fetchMock = vi.fn<JobProviderFetch>();
+        const provider = new JobicyJobProvider({ fetchImpl: fetchMock });
+
+        await expect(provider.searchJobs(createQuery({ location: "Toronto, Canada" })))
+          .rejects.toBeInstanceOf(JobValidationError);
+        expect(fetchMock).not.toHaveBeenCalled();
+      });
+
       it(
         "does not call the remote-only provider for an on-site-only search",
         async () => {

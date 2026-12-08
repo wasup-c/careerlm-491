@@ -18,6 +18,8 @@ import type {
     JobProviderUnavailableError,
   } from "./provider-errors";
   
+  import { DEFAULT_SEARCH_REGION, resolveSearchRegion } from "./search-regions";
+
   import type {
     JobProvider,
     JobProviderFetch,
@@ -35,7 +37,7 @@ import type {
     8_000;
   
   export const DEFAULT_JOBICY_GEO =
-    "usa";
+    DEFAULT_SEARCH_REGION;
   
   export interface JobicyJobProviderOptions {
     fetchImpl?: JobProviderFetch;
@@ -283,51 +285,9 @@ import type {
         return this.defaultGeo;
       }
   
-      const normalized =
-        location
-          .trim()
-          .toLowerCase();
-  
-      if (
-        normalized ===
-          "canada"
-      ) {
-        return "canada";
-      }
-  
-      if (
-        normalized ===
-          "europe" ||
-        normalized ===
-          "eu" ||
-        normalized ===
-          "united kingdom" ||
-        normalized ===
-          "uk"
-      ) {
-        return "europe";
-      }
-  
-      if (
-        normalized ===
-          "apac" ||
-        normalized ===
-          "asia pacific" ||
-        normalized ===
-          "asia-pacific"
-      ) {
-        return "apac";
-      }
-  
-      /*
-       * Sprint 5 targets United States opportunities.
-       *
-       * Free-form city/state locations such as "Los Angeles, CA" do not map
-       * directly to Jobicy's broad geo taxonomy, so they use the configured
-       * Sprint 5 default instead of leaking Jobicy taxonomy into CareerLM's
-       * domain model.
-       */
-      return this.defaultGeo;
+      const region = resolveSearchRegion(location);
+      if (!region) throw new JobValidationError("Select a supported search region.");
+      return region;
     }
   
     private readJobs(
